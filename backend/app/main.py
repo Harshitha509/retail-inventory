@@ -194,7 +194,7 @@ def sales_window(db:Session)->tuple[date|None,date]:
     return latest,(latest or today) if sales_window_end_mode()=='latest_sale' else today
 
 def _demand(db:Session, product_id:str, window_end:date, window:int=30)->tuple[float,int]:
-    cutoff=window_end-timedelta(days=window)
+    cutoff=window_end-timedelta(days=window-1)  # both ends are included
     units=db.scalar(select(func.coalesce(func.sum(Sale.quantity_sold),0)).where(Sale.product_id==product_id,Sale.transaction_date.between(cutoff,window_end))) or 0
     count=db.scalar(select(func.count(Sale.transaction_id)).where(Sale.product_id==product_id,Sale.transaction_date.between(cutoff,window_end))) or 0
     return float(units)/window, int(count)
@@ -235,7 +235,7 @@ def risks(db:Session=Depends(get_db)):
 
 @app.get('/sales/summary')
 def sales_summary(db:Session=Depends(get_db)):
-    latest,window_end=sales_window(db); cutoff=window_end-timedelta(days=30); row=db.execute(select(func.coalesce(func.sum(Sale.quantity_sold),0),func.coalesce(func.sum(Sale.revenue),0)).where(Sale.transaction_date.between(cutoff,window_end))).one()
+    latest,window_end=sales_window(db); cutoff=window_end-timedelta(days=29); row=db.execute(select(func.coalesce(func.sum(Sale.quantity_sold),0),func.coalesce(func.sum(Sale.revenue),0)).where(Sale.transaction_date.between(cutoff,window_end))).one()
     return {'units_30d':int(row[0]),'revenue_30d':native_inr_amount(row[1]),'avg_daily_units':round(float(row[0])/30,2),'currency':'INR','data_as_of':latest.isoformat() if latest else None,'window_end':window_end.isoformat()}
 
 @app.get('/sales/trends')

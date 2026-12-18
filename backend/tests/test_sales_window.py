@@ -57,6 +57,16 @@ def test_today_window_excludes_old_sales_but_still_reports_data_date(db, monkeyp
         assert body["window_end"] == date.today().isoformat()
 
 
+def test_window_covers_exactly_thirty_dates(db):
+    add_sales(db, LAST_SALE, days=40)
+    row = inventory_rows(db)[0]
+    assert row["sales_days"] == 30 and row["daily"] == 3
+    summary = sales_summary(db)
+    assert summary["units_30d"] == 90 and summary["avg_daily_units"] == 3
+    trends = sales_trends(30, db)
+    assert len(trends) == 30 and sum(item["units"] for item in trends) == summary["units_30d"]
+
+
 def test_future_dated_sale_does_not_move_the_window(db):
     add_sales(db, LAST_SALE)
     add_sales(db, date.today() + timedelta(days=30), days=1)
