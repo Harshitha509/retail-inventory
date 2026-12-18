@@ -18,6 +18,16 @@ def sales_window_end_mode(env: dict[str, str] | None = None) -> str:
     return mode
 
 
+def public_read_api(env: dict[str, str] | None = None) -> bool:
+    """Whether retail and analytics reads work without login (a demo choice, never production)."""
+    values = os.environ if env is None else env
+    production = values.get("APP_ENV", "development").lower() == "production"
+    raw = values.get("PUBLIC_READ_API", "").strip().lower() or ("false" if production else "true")
+    if raw not in ("true", "false"):
+        raise ValueError("PUBLIC_READ_API must be 'true' or 'false'")
+    return raw == "true"
+
+
 def production_errors(env: dict[str, str] | None = None) -> list[str]:
     values = os.environ if env is None else env
     if values.get("APP_ENV", "development").lower() != "production":
@@ -56,6 +66,11 @@ def production_errors(env: dict[str, str] | None = None) -> list[str]:
         if window_end != "today":
             errors.append("SALES_WINDOW_END=today is required in production")
     try:
+        if public_read_api(values):
+            errors.append("PUBLIC_READ_API=false is required in production")
+    except ValueError as exc:
+        errors.append(str(exc))
+    try:
         session_hours=int(values.get("SESSION_HOURS", "8"))
         if not 1<=session_hours<=24:errors.append("SESSION_HOURS must be between 1 and 24 in production")
     except ValueError:
@@ -64,7 +79,9 @@ def production_errors(env: dict[str, str] | None = None) -> list[str]:
 
 
 def validate_production_environment() -> None:
-    sales_window_end_mode()  # an unknown value is an error in every environment
+    # Unknown values are errors in every environment.
+    sales_window_end_mode()
+    public_read_api()
     errors = production_errors()
     if errors:
         raise RuntimeError("Invalid production configuration: " + "; ".join(errors))

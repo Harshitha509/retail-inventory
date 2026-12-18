@@ -1,4 +1,6 @@
-from app.config import production_errors
+import pytest
+
+from app.config import production_errors, public_read_api
 
 
 def secure_environment():
@@ -47,3 +49,15 @@ def test_production_configuration_rejects_missing_or_non_postgresql_database_url
 
 def test_development_configuration_keeps_local_fallbacks():
     assert production_errors({'APP_ENV':'development'})==[]
+
+
+def test_public_reads_default_by_environment_and_are_rejected_in_production():
+    assert public_read_api({}) is True
+    assert public_read_api({'PUBLIC_READ_API':'false'}) is False
+    env=secure_environment()
+    assert public_read_api(env) is False
+    assert production_errors({**env,'PUBLIC_READ_API':'false'})==[]
+    assert production_errors({**env,'PUBLIC_READ_API':'true'})==['PUBLIC_READ_API=false is required in production']
+    assert any('PUBLIC_READ_API must be' in error for error in production_errors({**env,'PUBLIC_READ_API':'yes'}))
+    with pytest.raises(ValueError,match='PUBLIC_READ_API'):
+        public_read_api({'PUBLIC_READ_API':'yes'})

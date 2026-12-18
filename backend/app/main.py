@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from .clock import utc_now
 from .db import get_db, init_db
 from .models import Base, Product, Supplier, Sale, Inventory, PipelineRun, PipelineStage, ReplenishmentRecommendation, User, UserSession, AuditEvent
-from .auth import password_hash, verify_password, current_user, require_csrf, roles, login_rate_limit, create_session, clear_session_cookies, COOKIE, _digest, consume_rate_limit, clear_rate_limit, require_diagnostic_role, protected_diagnostics, MAX_FAILURES, WINDOW
+from .auth import password_hash, verify_password, current_user, require_csrf, roles, login_rate_limit, create_session, clear_session_cookies, COOKIE, _digest, consume_rate_limit, clear_rate_limit, require_diagnostic_role, protected_diagnostics, read_access, MAX_FAILURES, WINDOW
 from .currency import api_native_inr_rows, native_inr_amount
 from .pipeline import execute_pipeline, serialize_run
 from .config import sales_window_end_mode, validate_production_environment
@@ -215,7 +215,7 @@ def health(db:Session=Depends(get_db)):
     try: db.execute(select(1)); return {'status':'ok','database':'connected','dataset':'database-backed; source may be synthetic demo data'}
     except Exception as e: log.exception('Database health check failed'); raise HTTPException(503,'Database unavailable') from e
 
-@app.get('/products')
+@app.get('/products',dependencies=[Depends(read_access)])
 def products(q:str='',category:str|None=None,page:int=Query(1,ge=1),page_size:int=Query(20,ge=1,le=100),sort_by:str='product_name',order:str='asc',db:Session=Depends(get_db)):
     allowed={'product_name':Product.product_name,'category':Product.category,'unit_price':Product.unit_price,'product_id':Product.product_id}
     if sort_by not in allowed: raise HTTPException(400,'Unsupported sort field')
@@ -225,33 +225,33 @@ def products(q:str='',category:str|None=None,page:int=Query(1,ge=1),page_size:in
     col=allowed[sort_by]; stmt=stmt.order_by(col.desc() if order=='desc' else col.asc()).offset((page-1)*page_size).limit(page_size)
     return {'items':[{'id':p.product_id,'name':p.product_name,'category':p.category,'price':native_inr_amount(p.unit_price),'currency':'INR','supplier_id':p.supplier_id,'lead_time':p.lead_time_days,'status':p.status} for p in db.scalars(stmt)],'total':total,'page':page,'page_size':page_size,'currency':'INR'}
 
-@app.get('/inventory')
+@app.get('/inventory',dependencies=[Depends(read_access)])
 def inventory(q:str='',category:str|None=None,risk_level:str|None=None,page:int=Query(1,ge=1),page_size:int=Query(100,ge=1,le=500),db:Session=Depends(get_db)):
     rows=inventory_rows(db); rows=[r for r in rows if q.lower() in r['name'].lower() and (not category or r['category']==category) and (not risk_level or r['risk']==risk_level)]
     return {'items':api_native_inr_rows(rows[(page-1)*page_size:page*page_size]),'total':len(rows),'page':page,'page_size':page_size,'currency':'INR'}
 
-@app.get('/inventory/risks')
+@app.get('/inventory/risks',dependencies=[Depends(read_access)])
 def risks(db:Session=Depends(get_db)):
     return api_native_inr_rows([r for r in inventory_rows(db) if r['risk'] in ('Critical','High Risk','Insufficient history')])
 
-@app.get('/sales/summary')
+@app.get('/sales/summary',dependencies=[Depends(read_access)])
 def sales_summary(db:Session=Depends(get_db)):
     latest,window_end=sales_window(db); cutoff=window_end-timedelta(days=29); row=db.execute(select(func.coalesce(func.sum(Sale.quantity_sold),0),func.coalesce(func.sum(Sale.revenue),0)).where(Sale.transaction_date.between(cutoff,window_end))).one()
     return {'units_30d':int(row[0]),'revenue_30d':native_inr_amount(row[1]),'avg_daily_units':round(float(row[0])/30,2),'currency':'INR','data_as_of':latest.isoformat() if latest else None,'window_end':window_end.isoformat()}
 
-@app.get('/sales/trends')
+@app.get('/sales/trends',dependencies=[Depends(read_access)])
 def sales_trends(days:int=Query(30,ge=1,le=365),db:Session=Depends(get_db)):
     _,window_end=sales_window(db); cutoff=window_end-timedelta(days=days-1)
     rows=db.execute(select(Sale.transaction_date,func.sum(Sale.quantity_sold),func.sum(Sale.revenue)).where(Sale.transaction_date.between(cutoff,window_end)).group_by(Sale.transaction_date).order_by(Sale.transaction_date)).all()
     return [{'date':d.isoformat(),'units':int(u),'revenue':native_inr_amount(v),'currency':'INR'} for d,u,v in rows]
 
-@app.get('/replenishment/recommendations')
+@app.get('/replenishment/recommendations',dependencies=[Depends(read_access)])
 def recommendations(db:Session=Depends(get_db),safety_days:float=Query(5,ge=0,le=90),target_days:float=Query(30,ge=1,le=365)):
     current={row['id']:row for row in inventory_rows(db,safety_days,target_days)}
     records=db.scalars(select(ReplenishmentRecommendation).where(ReplenishmentRecommendation.status=='open').order_by(ReplenishmentRecommendation.recommendation_id))
     return api_native_inr_rows([{**current[record.product_id],'recommendation_id':record.recommendation_id,'quantity':record.recommended_quantity,'risk_level':record.risk_level,'status':record.status,'reason':record.reason} for record in records if record.product_id in current])
 
-@app.get('/analytics/overview')
+@app.get('/analytics/overview',dependencies=[Depends(read_access)])
 def overview(db:Session=Depends(get_db)):
     latest,window_end=sales_window(db); rows=inventory_rows(db); counts={k:sum(x['risk']==k for x in rows) for k in ['Critical','High Risk','Moderate','Healthy','Insufficient history']}; covers=[x['days_remaining'] for x in rows if x['days_remaining'] is not None]
     recommendation_count=db.scalar(select(func.count()).select_from(ReplenishmentRecommendation).where(ReplenishmentRecommendation.status=='open')) or 0

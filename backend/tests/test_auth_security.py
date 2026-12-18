@@ -268,3 +268,35 @@ def test_expensive_pipeline_requests_are_limited_per_account(client_db):
     client,_=client_db;signin(client,'DATA_ENGINEER');csrf=client.cookies.get('fieldnote_csrf');headers={'X-CSRF-Token':csrf}
     assert [client.post('/pipeline/run',headers=headers,json={}).status_code for _ in range(3)]==[202,202,202]
     assert client.post('/pipeline/run',headers=headers,json={}).status_code==429
+
+READ_ENDPOINTS=['/products','/inventory','/inventory/risks','/sales/summary','/sales/trends','/replenishment/recommendations','/analytics/overview']
+
+@pytest.mark.parametrize('endpoint',READ_ENDPOINTS)
+def test_reads_are_public_in_demo_mode(client_db,monkeypatch,endpoint):
+    monkeypatch.delenv('APP_ENV',raising=False);monkeypatch.delenv('PUBLIC_READ_API',raising=False)
+    client,_=client_db
+    assert client.get(endpoint).status_code==200
+
+@pytest.mark.parametrize('endpoint',READ_ENDPOINTS)
+def test_reads_require_login_when_not_public(client_db,monkeypatch,endpoint):
+    monkeypatch.setenv('PUBLIC_READ_API','false')
+    client,_=client_db
+    assert client.get(endpoint).status_code==401
+    signin(client,'VIEWER')
+    assert client.get(endpoint).status_code==200
+
+def test_private_reads_block_forced_password_change_but_health_stays_open(client_db,monkeypatch):
+    monkeypatch.setenv('PUBLIC_READ_API','false')
+    client,factory=client_db
+    assert client.get('/health').status_code==200
+    with factory.begin() as db:db.scalar(select(User).where(User.role=='VIEWER')).must_change_password=True
+    signin(client,'VIEWER')
+    assert client.get('/products').status_code==403
+
+def test_only_expected_routes_are_open_when_reads_are_private(client_db,monkeypatch):
+    # Catches a new GET endpoint that is added without an access check.
+    monkeypatch.setenv('PUBLIC_READ_API','false')
+    client,_=client_db
+    paths=[route.path for route in app.routes if 'GET' in route.methods]
+    unguarded={path for path in paths if client.get(path.replace('{run_id}','1')).status_code!=401}
+    assert unguarded=={'/health','/docs','/docs/oauth2-redirect','/redoc','/openapi.json'}

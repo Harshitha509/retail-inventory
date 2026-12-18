@@ -7,6 +7,7 @@ from fastapi import Depends, HTTPException, Request, Response
 from sqlalchemy import select, delete, func, text
 from sqlalchemy.orm import Session
 from .clock import utc_now
+from .config import public_read_api
 from .db import get_db
 from .models import User, UserSession, RateLimitEvent
 
@@ -94,6 +95,10 @@ def login_rate_limit(request:Request,db:Session=Depends(get_db)):
 def protected_diagnostics(user:User=Depends(current_user)):
     if user.must_change_password:raise HTTPException(403,'Change your temporary password before using this operation')
     return user
+
+def read_access(request:Request,db:Session=Depends(get_db))->None:
+    """Guard retail reads: open in public demo mode, otherwise any signed-in role."""
+    if not public_read_api():protected_diagnostics(current_user(request,db))
 
 def require_diagnostic_role(*allowed):
     def check(user:User=Depends(protected_diagnostics)):

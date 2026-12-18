@@ -56,7 +56,7 @@ Public registration is disabled. Browser sessions use opaque credentials in Http
 | INVENTORY_MANAGER | Inventory updates |
 | VIEWER | Read-only |
 
-Product/inventory, sales, recommendation and analytics endpoints remain public read-only for dashboard compatibility. Pipeline status and summary history require an authenticated session; detailed runs, validation and row-level errors require ADMIN or DATA_ENGINEER. User and audit endpoints are ADMIN-only. All mutations require the specified backend role and CSRF validation; frontend visibility is not the access control. Users with a forced password change cannot call protected operational endpoints directly.
+By default in development, anyone can read the product, inventory, sales, recommendation and analytics endpoints without signing in. This is a deliberate demo choice, made because all the data is synthetic. Set `PUBLIC_READ_API=false` to require a signed-in user of any role. Production defaults to `false` and refuses to start with `true`. The dashboard itself always requires login. Pipeline status and summary history require an authenticated session; detailed runs, validation and row-level errors require ADMIN or DATA_ENGINEER. User and audit endpoints are ADMIN-only. All mutations require the specified backend role and CSRF validation; frontend visibility is not the access control. Users with a forced password change cannot call protected operational endpoints directly.
 
 An active administrator can provision the three role-demo accounts after deployment:
 
@@ -92,7 +92,8 @@ Recommendation rules use recent sales velocity, lead time and safety-stock assum
 | `GET /auth/me` | Authenticated |
 | `GET /users`, `/audit-logs` | ADMIN |
 | `POST /users`, `PATCH /users/{id}`, `POST /users/{id}/reset-password` | ADMIN + CSRF |
-| `GET /health`, `/products`, `/inventory`, `/inventory/risks`, `/sales/summary`, `/sales/trends`, `/replenishment/recommendations`, `/analytics/overview` | Public read-only |
+| `GET /health` | Public |
+| `GET /products`, `/inventory`, `/inventory/risks`, `/sales/summary`, `/sales/trends`, `/replenishment/recommendations`, `/analytics/overview` | Public read-only when `PUBLIC_READ_API=true` (development default); otherwise any signed-in role |
 | `GET /pipeline/status`, `/pipeline/history` | Authenticated; summary fields only |
 | `GET /pipeline/runs/{id}` and its `/validation` and `/errors` resources | ADMIN or DATA_ENGINEER |
 | `POST /ingestion/{dataset}`, `POST /pipeline/run` | ADMIN or DATA_ENGINEER + CSRF |
