@@ -123,7 +123,8 @@ def upgrade():
     bind = op.get_bind()
     expected = {row[0] for row in PRICING}
     actual = set(bind.execute(sa.text("SELECT product_id FROM products")).scalars())
-    if actual != expected:
+    # An empty catalogue is a fresh install: only the column types need changing.
+    if actual and actual != expected:
         missing = expected - actual
         extra = actual - expected
         raise RuntimeError(f"Product catalogue does not match approved INR map (missing={len(missing)}, extra={len(extra)}); no pricing updates applied")
