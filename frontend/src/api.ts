@@ -6,7 +6,7 @@ async function request<T>(path: string): Promise<T> {
 }
 export type InventoryRow = {id:string;name:string;category:string;price:number;currency:'INR';supplier:string|null;supplier_id:string;lead_time:number|null;stock:number;reserved:number;available:number;daily:number;sales_days:number;days_remaining:number|null;reorder_point:number;reorder_threshold:number;risk:string};
 export type Recommendation = InventoryRow & {recommendation_id:number;quantity:number;risk_level:string;status:string;reason:string};
-export type Overview = {products:number;at_risk:number;coverage:number;recommendations:number;risk_distribution:Record<string,number>;synthetic:boolean};
+export type Overview = {products:number;at_risk:number;coverage:number;recommendations:number;risk_distribution:Record<string,number>;synthetic:boolean;data_as_of:string|null;window_end:string};
 export type AuthUser = {id:number;email:string;full_name:string;role:string;must_change_password:boolean};
 export type ManagedUser = {id:number;email:string;full_name:string;role:string;is_active:boolean;created_at:string|null;last_login_at:string|null;must_change_password:boolean};
 export type AuditRecord = {event_id:number;actor_user_id:number|null;actor_name:string|null;action_type:string;target_entity:string|null;target_id:string|null;occurred_at:string|null;outcome:string;details:Record<string,unknown>};

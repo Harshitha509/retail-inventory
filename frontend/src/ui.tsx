@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { LayoutDashboard, Boxes, TriangleAlert, Truck, ChartNoAxesCombined, Database, Leaf, ChevronDown, Users, ScrollText, UserRound, LogOut, PackageCheck, Bell } from 'lucide-react';
 import { api, type AuthUser, type InventoryRow, type Overview, type PipelineRun, type Recommendation } from './api';
+import { formatIndianDate } from './formatters';
 import { ROUTES, navigate, routeLink, routePath, useBrowserLocation } from './routing';
 
 const OverviewPage=lazy(()=>import('./pages').then(m=>({default:m.OverviewPage})));
@@ -101,7 +102,7 @@ export default function App(){
     {user.role==='ADMIN'&&<><a href={ROUTES.users} className={path===ROUTES.users?'active':''} aria-current={path===ROUTES.users?'page':undefined} onClick={event=>routeLink(event,ROUTES.users)}><Users size={17}/>User Management</a><a href={ROUTES.audit} className={path===ROUTES.audit?'active':''} aria-current={path===ROUTES.audit?'page':undefined} onClick={event=>routeLink(event,ROUTES.audit)}><ScrollText size={17}/>Audit Logs</a></>}
     <a href={ROUTES.profile} className={path===ROUTES.profile?'active':''} aria-current={path===ROUTES.profile?'page':undefined} onClick={event=>routeLink(event,ROUTES.profile)}><UserRound size={17}/>Profile / Account Settings</a>
   </nav><div className="sidebottom"><div className="avatar">{user.full_name.slice(0,2).toUpperCase()}</div><span className="user-identity">{user.full_name}<small>{user.role}</small></span><button className="logout-button" onClick={()=>void doLogout()} aria-label="Log out"><LogOut size={15}/><span>Log out</span></button></div></aside>
-    <main><header><div><span className="crumb">Workspace /</span> {pageTitle}</div><div className="headright"><span className="demo">{overview?.synthetic?'● SYNTHETIC DEMO DATA':'● LIVE DATABASE'}</span><button className="icon" aria-label="Notifications"><Bell size={17}/></button><div className="avatar">{user.full_name.slice(0,2).toUpperCase()}</div></div></header><section className="content"><Suspense fallback={<div className="panel state-panel" role="status">Loading page…</div>}>{page}</Suspense><footer>FIELDNOTE INVENTORY <span>Reliable stock, fewer surprises. · Bengaluru, India</span></footer></section></main>
+    <main><header><div><span className="crumb">Workspace /</span> {pageTitle}</div><div className="headright">{overview&&<span className="demo">{overview.data_as_of?`DATA AS OF ${formatIndianDate(overview.data_as_of)}`:'NO SALES DATA'}</span>}<span className="demo">{overview?.synthetic?'● SYNTHETIC DEMO DATA':'● LIVE DATABASE'}</span><button className="icon" aria-label="Notifications"><Bell size={17}/></button><div className="avatar">{user.full_name.slice(0,2).toUpperCase()}</div></div></header><section className="content"><Suspense fallback={<div className="panel state-panel" role="status">Loading page…</div>}>{page}</Suspense><footer>FIELDNOTE INVENTORY <span>Reliable stock, fewer surprises. · Bengaluru, India</span></footer></section></main>
   </div>;
 }
 
