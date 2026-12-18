@@ -1,21 +1,81 @@
-# Fieldnote | Retail Inventory Intelligence
+# Fieldnote
 
 [![CI](https://github.com/Harshitha509/retail-inventory/actions/workflows/ci.yml/badge.svg)](https://github.com/Harshitha509/retail-inventory/actions/workflows/ci.yml)
 
-A demonstration retail inventory intelligence application for catalog health, sales velocity, stockout risk and replenishment. The current catalog and activity are synthetic and stored in PostgreSQL; they do not describe a real retailer, supplier or business location.
+Fieldnote shows a retail team which products are about to run out, and how much to reorder.
 
-## Business and display context
+## The problem
 
-- Default operating context: Bengaluru, Karnataka, India (no street address is asserted).
-- Display locale: `en-IN`; dates use `DD/MM/YYYY`, timestamps use 12-hour time in `Asia/Kolkata`.
-- The generator now emits synthetic product prices and sales totals directly in INR. Category, product type and package-size assumptions determine one canonical price per product, and generated sales totals equal quantity multiplied by that price. The checked-in CSVs already contain these INR prices, so a fresh setup gets INR data directly. The repricing in migration `0006_native_inr_prices` is only for databases loaded with the old prices; on an empty database it changes the money column types and nothing else. The catalogue is illustrative, not a live-market price feed.
-- The frontend uses shared `en-IN`/INR formatting utilities in `frontend/src/formatters.ts`, including lakh/crore digit grouping.
+Store managers often find out about a stockout when a customer asks for something that isn't on the shelf. By then it's too late. If the supplier needs two weeks, the shelf stays empty for two weeks.
 
-## Stack and architecture
+The information needed to see it coming usually exists. Stock levels are in one file, sales are in another, and supplier lead times are in a third. Nobody has time to join them by hand every morning.
 
-- React 18, TypeScript, Vite and Recharts frontend.
-- FastAPI API, SQLAlchemy ORM, PostgreSQL primary database, Alembic migrations and Argon2 password hashing.
-- SQLite is supported only as a local/test fallback. Alembic migrations are PostgreSQL-only; the tests create their SQLite schema directly from the models.
+I built Fieldnote to do that join. It loads the files, works out how many days of stock each product has left, and compares that with how long the supplier takes to deliver. If the stock will run out first, the product goes on a reorder list.
+
+All the data is synthetic. I generate it with a fixed seed, so you'll see the same products and sales that I do.
+
+## Who uses it
+
+There are four roles. Each one exists because someone has a different decision to make.
+
+| Role | What they decide |
+| --- | --- |
+| Inventory manager | What to reorder first, and whether the recorded stock needs correcting |
+| Data engineer | Whether today's files loaded properly, and which rejected rows to fix |
+| Viewer, such as a store manager | Which products in the store are at risk this week |
+| Admin | Who gets access, and who changed what |
+
+The rules are simple on purpose. A product is critical when its stock won't last as long as the supplier's lead time. It's high risk when it would last, but with less than five days to spare. Each reorder suggestion says why it was made.
+
+## Results I measured
+
+I ran the pipeline twice on an empty PostgreSQL database, using the CSV files in this repo. This was on my laptop on 18 December 2026.
+
+| | First run | Second run, same files |
+| --- | --- | --- |
+| Rows read | 17,035 | 17,035 |
+| Rows inserted | 17,035 | 0 |
+| Rows skipped as identical | 0 | 17,035 |
+| Rows rejected | 0 | 0 |
+| Time, one run each | 25.96 s | 21.13 s |
+
+The second run is the one I care about. Loading the same files again adds nothing, so a repeated run can't double the sales figures.
+
+The first run opened 23 reorder recommendations. Of the 100 products, 9 were critical and 3 were high risk.
+
+On 19 December 2026, all 84 backend tests and both frontend tests passed. Two frontend tests is not many. They only cover currency and date formatting.
+
+The raw numbers, commands and machine details are in [docs/verified_metrics.json](docs/verified_metrics.json). To repeat the pipeline measurement, run [benchmarks/measure_pipeline.py](benchmarks/measure_pipeline.py) against an empty, migrated database.
+
+## Screenshots
+
+_Screenshot to add: Overview_
+<!-- ![Overview page with risk counts and the sales trend](docs/screenshots/overview.png) -->
+
+_Screenshot to add: Stockout intelligence_
+<!-- ![Products at risk, with the reason for each](docs/screenshots/stockout-intelligence.png) -->
+
+_Screenshot to add: Replenishment_
+<!-- ![Open reorder recommendations](docs/screenshots/replenishment.png) -->
+
+_Screenshot to add: Data Operations_
+<!-- ![A repeated pipeline run with every row skipped](docs/screenshots/data-operations.png) -->
+
+## What I fixed after auditing my own project
+
+Before sharing this project, I audited it as if someone else had written it. The code mostly worked on my machine. Several things would not have worked on yours.
+
+The migrations failed on an empty database. My first migration built its tables from the current models, so it clashed with later ones. A later one refused to run unless the product catalogue was already there. That's easy to miss when your own database already has data in it. I fixed both and added a test that starts from nothing.
+
+The 30-day sales window covered 31 days. The query included both end dates but still divided by 30, so demand came out slightly high and extra products landed on the reorder list. I fixed the query and added a test that counts the days.
+
+The demo data went stale. The app looked at the last 30 days from today, but the sample sales stop on 24 November 2026. A month later it would have shown no sales and no recommendations. The demo now counts back from the latest sale, and the header shows that date. Production still counts back from today, and the app won't start there with the demo setting.
+
+The login tests had once hung on Windows, with no clear reason. I couldn't make it happen again by rerunning them. Then I blocked loopback network connections on purpose, and the tests stalled at exactly the same point. Python needs loopback to start its event loop on Windows, so the app code wasn't the cause. I can't prove that's what happened the first time, but it matches. Pytest now prints a stack trace if a test stalls.
+
+I also threw out the performance and test numbers I used to quote, because I had nothing saved to back them up. The ones above replace them.
+
+## How it fits together
 
 ```mermaid
 flowchart LR
@@ -26,102 +86,123 @@ flowchart LR
   API --> UI[React Fieldnote dashboard]
 ```
 
-Entities use primary and foreign keys between suppliers, products, sales and inventory. Product prices and sales revenue use fixed-precision `Numeric(14,2)` INR storage. Inventory valuation and replenishment estimates are derived from the canonical product price. Common product, date, role, status and relationship lookups have indexes. The pipeline extracts, validates, transforms labels and loads records; identical primary-key rows are skipped, conflicts are rejected, and retail writes plus recommendation updates commit atomically. Pipeline history, stage data and non-secret audit events are persisted. A PostgreSQL advisory lock prevents overlapping pipeline executions; SQLite uses an in-process lock.
+The backend is FastAPI with SQLAlchemy, Alembic and PostgreSQL 16. The frontend is React and TypeScript, built with Vite and served by Nginx.
 
-## Database and local setup
+The pipeline reads suppliers, products, sales and inventory, and checks every row. It saves the retail data and the recommendations in one transaction, so a failed load leaves neither half done. A PostgreSQL advisory lock stops two runs from overlapping.
 
-PostgreSQL is the primary database. In local development, file-based SQLite is used only when `DATABASE_URL` is omitted. The migrations do not run on SQLite, so use PostgreSQL for any setup that follows the steps below. The application does not create or migrate its production schema on startup. Compose reads a private `.env` file; copy `.env.example` and replace its placeholder password before starting the stack.
+## Run it yourself
+
+You need Git and Docker Desktop. The commands are for PowerShell.
 
 ```powershell
+git clone https://github.com/Harshitha509/retail-inventory.git
+cd retail-inventory
 Copy-Item .env.example .env
+notepad .env
+```
+
+In `.env`, replace `replace-with-a-unique-local-password` with your own password. It appears twice, in `POSTGRES_PASSWORD` and in `DATABASE_URL`, and both must match. Use only letters and numbers, because some symbols need encoding inside a URL.
+
+```powershell
 docker compose up --build -d
 docker compose exec api alembic upgrade head
 docker compose exec api python -m app.bootstrap_admin
 ```
 
-Open `http://localhost:5173`, sign in with the administrator account you just created, and start a pipeline run from Data Operations to load the sample data. Compose mounts `data/` read-only into the API container at `/data` and sets `PIPELINE_SOURCE_DIR` to match. The API container runs as a non-root user.
+The last command asks for an email, a name and a password of at least 12 characters. It creates the first admin and only works once.
 
-Replace the placeholder password in `.env` before starting Compose. For an already-initialized `pgdata` volume, use the database name, role and password that volume currently has; PostgreSQL's `POSTGRES_*` values do not alter roles in an existing volume. Set `DATABASE_URL` to match that existing role. Do not delete the volume or assume this configuration change rotates its password. The frontend is served on `http://localhost:5173`. `bootstrap_admin` is one-time and refuses to add an administrator if one already exists. To run the API outside Compose, start PostgreSQL separately and set `DATABASE_URL` to a localhost PostgreSQL URL in that PowerShell session before applying migrations and starting Uvicorn. Configure secrets only in `.env` or an external secret manager; encode special URL characters in database passwords. Production requires PostgreSQL, a non-demo password, `COOKIE_SECURE=true`, explicit HTTPS CORS origins, `DEBUG=false`, and database `sslmode=verify-full` (with a trusted CA configured for libpq).
+Now open http://localhost:5173 and sign in. The dashboard is empty until you load the data. Go to Data Operations and choose **Run pipeline**. You can start up to three runs an hour.
 
-In a second terminal:
-
-For frontend-only development, use a second terminal with `cd frontend; npm run dev`. The UI defaults to `http://localhost:5173`, API to `http://localhost:8000`, and OpenAPI docs to `/docs`.
-
-## Authentication and roles
-
-Public registration is disabled. Browser sessions use opaque credentials in HttpOnly cookies, server-side PostgreSQL session records, CSRF checks for mutations, session expiry and invalidation. Passwords are Argon2 hashes; plaintext passwords and session credentials are never returned by user APIs. A user required to change a temporary password can access only the necessary session/password-change flow until the change succeeds. PostgreSQL-backed rate-limit records are shared across API workers; login failures are limited per client address, pipeline submissions per account, and uploads per account. These limits require migration `0005_rate_limit_events`.
-
-| Role | Permissions |
-| --- | --- |
-| ADMIN | User and audit administration, ingestion, pipeline, inventory updates |
-| DATA_ENGINEER | CSV ingestion and pipeline runs |
-| INVENTORY_MANAGER | Inventory updates |
-| VIEWER | Read-only |
-
-By default in development, anyone can read the product, inventory, sales, recommendation and analytics endpoints without signing in. This is a deliberate demo choice, made because all the data is synthetic. Set `PUBLIC_READ_API=false` to require a signed-in user of any role. Production defaults to `false` and refuses to start with `true`. The dashboard itself always requires login. Pipeline status and summary history require an authenticated session; detailed runs, validation and row-level errors require ADMIN or DATA_ENGINEER. User and audit endpoints are ADMIN-only. All mutations require the specified backend role and CSRF validation; frontend visibility is not the access control. Users with a forced password change cannot call protected operational endpoints directly.
-
-An active administrator can provision the three role-demo accounts after deployment:
+To try the other roles, create the demo accounts:
 
 ```powershell
-cd backend
-python -m app.provision_demo_users
+docker compose exec api python -m app.provision_demo_users
 ```
 
-The command creates only missing `.demo@retail.local` accounts, hashes randomly generated temporary passwords, requires password change on first login, and prints newly generated passwords once. Existing accounts (including their roles and hashes) remain untouched. Re-running prints no credentials. Preserve the output securely for the administrator; it is not recoverable from the database.
+This prints a temporary password for each account, once. Each account must change it at first sign-in.
 
-Audit events omit passwords, password hashes, session and CSRF tokens, and environment secrets. Normal application APIs provide append-only behavior. A database owner or administrator can still alter database rows directly; database-level immutability requires separately managed privileges, backups and/or external immutable log storage.
+To stop everything, run `docker compose down`. Your data stays in a Docker volume. If you've run an older copy of this project, that volume keeps its old password, so your `.env` has to match it.
 
-## Data ingestion and pipeline
+## Limitations
 
-The four pipeline CSVs are committed in `data/`, so this step is optional. To regenerate them exactly (this overwrites same-named CSVs in the chosen output folder):
+- The data is synthetic. The prices are plausible, but they aren't market prices.
+- The recommendations are rules based on recent sales and lead times. They don't forecast, and they know nothing about seasons or promotions.
+- You can't approve or close a recommendation in the app. They only change when the pipeline runs, so correcting a stock count doesn't update the reorder list straight away.
+- Pipeline runs happen inside the API process. If the API restarts during a run, that run is lost and has to be started again.
+- It isn't deployed anywhere. I've only run it locally and in CI.
+
+## What I'd do next
+
+I'd move pipeline runs to a separate worker with a queue, so a restart can't lose one. Then I'd let inventory managers approve or dismiss a recommendation, because that's the decision the tool is meant to support. After that I'd make repeat loads faster. The loader looks up every row one at a time, even when nothing has changed. I'd also write frontend tests for the main pages.
+
+---
+
+The rest of this file is reference detail.
+
+## Configuration
+
+Compose reads `.env`. These two settings behave differently in development and production:
+
+| Setting | Development default | Production |
+| --- | --- | --- |
+| `SALES_WINDOW_END` | `latest_sale`: windows end on the newest sale in the database | Must be `today` |
+| `PUBLIC_READ_API` | `true`: anyone can read the retail data through the API | Must be `false`: any signed-in role |
+
+Public reads are a deliberate demo choice, made because the data is synthetic. The dashboard itself always needs a login.
+
+With `APP_ENV=production`, the app refuses to start unless it has a PostgreSQL database with a non-demo password, `sslmode=verify-full`, `COOKIE_SECURE=true`, HTTPS origins in `CORS_ORIGINS`, and `DEBUG=false`. A real deployment would also need HTTPS in front, managed secrets, backups and monitoring.
+
+Compose only opens its ports to your own machine. It mounts `data/` read-only into the API container, which runs as a non-root user.
+
+## Data and pipeline
+
+The four CSVs are already in `data/`. To generate the same files again:
 
 ```powershell
 python backend/app/generate_data.py --out data --seed 42 --products 100 --days 180 --reference-date 2026-11-24
 ```
 
-The inputs are `suppliers.csv`, `products.csv`, `sales.csv` and `inventory.csv`; generation also emits `pricing_map.csv` (gitignored in `data/`; the reference copy is `docs/native-inr-pricing-map.csv`), which records each synthetic product's category, subtype, package size and native INR unit price. Generate with a fixed seed and reference date for reproducibility. Pantry, beverage, home-care, personal-care and snack price bands are documented in `backend/app/generate_data.py`; they are plausible synthetic assumptions, not verified current market prices. Each generated sales total uses its product's canonical INR price. The API ingestion route accepts CSV uploads for the four datasets; the pipeline reads the fixed filenames from `PIPELINE_SOURCE_DIR` (default project `data`). Validation covers schemas, required values, dates, monetary precision/ranges, foreign keys and duplicates. Since the sales schema has no transaction-specific unit price, ingestion does not compare historical revenue totals with today's product price. Rejection details include dataset, source row, field and reason. Direct uploads and pipeline source files are limited to 50 MiB and 250,000 rows per dataset. API monetary values are already INR and are returned without exchange-rate conversion.
+This also writes `data/pricing_map.csv`, which Git ignores. The reference copy is `docs/native-inr-pricing-map.csv`. Prices are in Indian rupees, and each sale total is quantity times unit price.
 
-Pipeline reports distinguish rows extracted, valid rows, inserted, identical rows skipped, updated (currently zero; updates are not supported by the pipeline) and rejected. `SALES_WINDOW_END` sets where sales windows end. `latest_sale` (the default outside production) ends them on the newest sale in the database, so the fixed demo data gives the same results on any date. `today` (the production default) ends them on the current date, and production startup fails if any other value is set. The overview and sales summary endpoints return `data_as_of` (newest sale date) and `window_end`, and the dashboard header shows the data date, so a stalled sales feed stays visible in either mode.
+The pipeline checks columns, required values, dates, money, references between files, and duplicates. Rejected rows are reported with the file, row, field and reason. If a row has the same ID as a stored record but different values, the pipeline rejects it and keeps the stored record.
 
-Recommendation rules use recent sales velocity, lead time and safety-stock assumptions; they are deterministic heuristics rather than machine learning.
+Uploading a single CSV through the API works differently. An uploaded row overwrites the stored record with the same ID. Uploads and pipeline files are limited to 50 MiB and 250,000 rows each.
 
-## API surface and access policy
+Migration `0006_native_inr_prices` reprices databases that were loaded with the project's old prices. A fresh setup gets the rupee prices from the CSVs, and on an empty database that migration only changes column types.
 
-| Endpoint group | Policy |
+## Security
+
+Sessions are stored in the database, and the browser holds an opaque token in an HttpOnly cookie. Passwords are hashed with Argon2. Every change made by a signed-in user needs a CSRF token and the right role, checked on the server. Logins, uploads and pipeline runs are rate limited.
+
+Admin actions, sign-ins, stock edits and data loads are written to an audit log. The app never edits or deletes those entries, but someone with direct database access could.
+
+| Endpoint | Who can use it |
 | --- | --- |
-| `POST /auth/login` | Public; generic failures and rate limited |
-| `POST /auth/logout`, `POST /auth/change-password` | Authenticated session + CSRF |
-| `GET /auth/me` | Authenticated |
-| `GET /users`, `/audit-logs` | ADMIN |
-| `POST /users`, `PATCH /users/{id}`, `POST /users/{id}/reset-password` | ADMIN + CSRF |
-| `GET /health` | Public |
-| `GET /products`, `/inventory`, `/inventory/risks`, `/sales/summary`, `/sales/trends`, `/replenishment/recommendations`, `/analytics/overview` | Public read-only when `PUBLIC_READ_API=true` (development default); otherwise any signed-in role |
-| `GET /pipeline/status`, `/pipeline/history` | Authenticated; summary fields only |
-| `GET /pipeline/runs/{id}` and its `/validation` and `/errors` resources | ADMIN or DATA_ENGINEER |
-| `POST /ingestion/{dataset}`, `POST /pipeline/run` | ADMIN or DATA_ENGINEER + CSRF |
-| `PUT /inventory/{product_id}` | ADMIN or INVENTORY_MANAGER + CSRF |
+| `GET /health` | Anyone |
+| `GET /products`, `/inventory`, `/inventory/risks`, `/sales/summary`, `/sales/trends`, `/replenishment/recommendations`, `/analytics/overview` | Anyone when `PUBLIC_READ_API=true`, otherwise any signed-in role |
+| `POST /auth/login` | Anyone, rate limited |
+| `GET /auth/me`, `POST /auth/logout`, `POST /auth/change-password` | Any signed-in role |
+| `GET /pipeline/status`, `/pipeline/history` | Any signed-in role, summary only |
+| `GET /pipeline/runs/{id}`, and its `/validation` and `/errors` | Admin, data engineer |
+| `POST /pipeline/run`, `POST /ingestion/{dataset}` | Admin, data engineer |
+| `PUT /inventory/{product_id}` | Admin, inventory manager |
+| `/users` and `/audit-logs` | Admin |
 
-## Tests and performance
+The interactive API docs are at http://localhost:8000/docs.
+
+## Development and tests
+
+You need Python 3.12 and Node 22. From the repo folder:
 
 ```powershell
 pip install -r backend/requirements-dev.txt
 python -m pytest -q
 cd frontend
+npm ci
 npm test
 npm run build
 ```
 
-Backend pipeline tests use isolated SQLite databases and temporary CSVs. They do not use the development retail database. The migration tests need PostgreSQL and are skipped unless `TEST_POSTGRES_URL` points to a server where the role can create databases; each test creates and drops its own temporary database. CI runs them against PostgreSQL 16. On Windows, the API tests need loopback sockets: if security software or a sandbox blocks them, the first API test stalls, and pytest prints the stack after 60 seconds. Frontend pages are lazy-loaded to keep the login/shell bundle smaller; Vite reports actual emitted chunk sizes during build. Benchmark scripts in `benchmarks/` measure the running app and export CSV/JSON results; they do not contain fabricated measurements.
+Most backend tests use temporary SQLite databases. The migrations only support PostgreSQL, so their two tests are skipped unless `TEST_POSTGRES_URL` points to a server where the user can create databases. CI runs everything against PostgreSQL 16.
 
-## Credential rotation and deployment
-
-If a real database password was previously used with the demo configuration, change it in PostgreSQL, then update `POSTGRES_PASSWORD` and `DATABASE_URL` in the private `.env` (or your secret manager) and restart the services. The application does not rotate credentials. No Git history is present in this workspace, so check the actual repository history before publishing.
-
-Compose ports bind to loopback for local demonstration. For public deployment, terminate HTTPS at a trusted reverse proxy, keep PostgreSQL private, set the production environment requirements above, configure certificate verification, and use protected secret storage and backups. Never publish `.env`.
-
-## Limitations
-
-- The INR exchange value is a dated display reference. This synthetic demo is not suitable for accounting or tax reporting.
-- The demo credentials are temporary; change each password at first sign-in.
-- Application audit APIs are append-only, but this does not protect against a privileged database operator. PostgreSQL rate limiting is shared across workers but depends on the latest migration.
-- Secure deployment still requires HTTPS, secret management, database backups and monitoring.
+To work on the frontend, keep the Compose database and API running, stop the web container with `docker compose stop web`, and run `npm run dev` in `frontend`.
