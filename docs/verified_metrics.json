@@ -131,11 +131,12 @@
     }
   },
   "tests": {
+    "measured_on": "2026-12-19",
     "backend": {
       "command": "pytest backend/tests -q",
       "setup": "PYTHONPATH=backend and TEST_POSTGRES_URL set",
-      "collected": 67,
-      "passed": 67,
+      "collected": 84,
+      "passed": 84,
       "failed": 0,
       "skipped": 0,
       "note": "SQLite for all tests except the 2 migration tests, which use PostgreSQL and are skipped without TEST_POSTGRES_URL."
