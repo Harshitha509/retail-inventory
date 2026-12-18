@@ -49,17 +49,13 @@ The raw numbers, commands and machine details are in [docs/verified_metrics.json
 
 ## Screenshots
 
-_Screenshot to add: Overview_
-<!-- ![Overview page with risk counts and the sales trend](docs/screenshots/overview.png) -->
+![Overview page with risk counts and the sales trend](docs/screenshots/overview.png)
 
-_Screenshot to add: Stockout intelligence_
-<!-- ![Products at risk, with the reason for each](docs/screenshots/stockout-intelligence.png) -->
+![Products at risk, with the reason for each](docs/screenshots/stockout-intelligence.png)
 
-_Screenshot to add: Replenishment_
-<!-- ![Open reorder recommendations](docs/screenshots/replenishment.png) -->
+![Open reorder recommendations](docs/screenshots/replenishment.png)
 
-_Screenshot to add: Data Operations_
-<!-- ![A repeated pipeline run with every row skipped](docs/screenshots/data-operations.png) -->
+![A repeated pipeline run with every row skipped](docs/screenshots/data-operations.png)
 
 ## What I fixed after auditing my own project
 
