@@ -18,9 +18,10 @@ if not os.getenv("DATABASE_URL"):
 
 from sqlalchemy import func, select, text
 
+from app.config import sales_window_end_mode
 from app.db import SessionLocal, engine
-from app.main import inventory_rows
-from app.models import PipelineRun, PipelineStage, Product, ReplenishmentRecommendation, Sale
+from app.main import inventory_rows, sales_window
+from app.models import PipelineRun, PipelineStage, Product, ReplenishmentRecommendation
 from app.pipeline import DATASETS, STAGES, execute_pipeline
 
 
@@ -60,14 +61,14 @@ def main() -> None:
         risks: dict[str, int] = {}
         for row in inventory_rows(db):
             risks[row["risk"]] = risks.get(row["risk"], 0) + 1
-        latest_sale = db.scalar(select(func.max(Sale.transaction_date)))
+        latest_sale, window_end = sales_window(db)
         version = db.scalar(text("SHOW server_version")) if engine.dialect.name == "postgresql" else None
     print(json.dumps({
         "measured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "environment": {"os": platform.platform(), "python": platform.python_version(),
                         "database": engine.dialect.name, "database_version": version},
-        "recommendation_window": {"evaluated_on": date.today().isoformat(), "latest_sale_in_data": latest_sale.isoformat(),
-                                  "window_days": 30},
+        "recommendation_window": {"run_date": date.today().isoformat(), "mode": sales_window_end_mode(),
+                                  "data_as_of": latest_sale.isoformat(), "window_end": window_end.isoformat()},
         "first_run": first, "second_run": second, "risk_levels": risks,
     }, indent=2))
 

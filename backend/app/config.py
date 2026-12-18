@@ -5,6 +5,18 @@ from urllib.parse import urlsplit
 
 _DEMO_PASSWORDS = {"retail", "password", "postgres", "change-me", "change-me-local-only", "replace-with-a-unique-local-password", ""}
 
+WINDOW_END_MODES = ("latest_sale", "today")
+
+
+def sales_window_end_mode(env: dict[str, str] | None = None) -> str:
+    """Where sales windows end: on the latest sale (demo data) or on today (production)."""
+    values = os.environ if env is None else env
+    production = values.get("APP_ENV", "development").lower() == "production"
+    mode = values.get("SALES_WINDOW_END", "").strip().lower() or ("today" if production else "latest_sale")
+    if mode not in WINDOW_END_MODES:
+        raise ValueError("SALES_WINDOW_END must be 'latest_sale' or 'today'")
+    return mode
+
 
 def production_errors(env: dict[str, str] | None = None) -> list[str]:
     values = os.environ if env is None else env
@@ -37,6 +49,13 @@ def production_errors(env: dict[str, str] | None = None) -> list[str]:
     if values.get("DEBUG", "false").lower() in {"1", "true", "yes"}:
         errors.append("DEBUG must be disabled in production")
     try:
+        window_end = sales_window_end_mode(values)
+    except ValueError as exc:
+        errors.append(str(exc))
+    else:
+        if window_end != "today":
+            errors.append("SALES_WINDOW_END=today is required in production")
+    try:
         session_hours=int(values.get("SESSION_HOURS", "8"))
         if not 1<=session_hours<=24:errors.append("SESSION_HOURS must be between 1 and 24 in production")
     except ValueError:
@@ -45,6 +64,7 @@ def production_errors(env: dict[str, str] | None = None) -> list[str]:
 
 
 def validate_production_environment() -> None:
+    sales_window_end_mode()  # an unknown value is an error in every environment
     errors = production_errors()
     if errors:
         raise RuntimeError("Invalid production configuration: " + "; ".join(errors))
