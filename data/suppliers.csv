@@ -1,0 +1,9 @@
+supplier_id,supplier_name,lead_time_days,reliability
+SUP-001,Northstar Supply 1,6,0.954
+SUP-002,Northstar Supply 2,8,0.883
+SUP-003,Northstar Supply 3,10,0.912
+SUP-004,Northstar Supply 4,12,0.906
+SUP-005,Northstar Supply 5,14,0.965
+SUP-006,Northstar Supply 6,16,0.958
+SUP-007,Northstar Supply 7,18,0.983
+SUP-008,Northstar Supply 8,20,0.89

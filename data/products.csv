@@ -1,0 +1,101 @@
+product_id,product_name,category,unit_price,supplier_id,lead_time_days,reorder_threshold,status
+SKU-0001,Premium Basmati Rice – 1 kg,Pantry,129.00,SUP-001,6,12,active
+SKU-0002,Assam Black Tea – 250 g,Beverages,149.00,SUP-002,8,16,active
+SKU-0003,Everyday Laundry Detergent – 500 g,Home care,79.00,SUP-003,10,20,active
+SKU-0004,Moisturising Bath Soap – 100 g,Personal care,35.00,SUP-004,12,24,active
+SKU-0005,Salted Biscuits – 100 g,Snacks,25.00,SUP-005,14,28,active
+SKU-0006,Premium Basmati Rice – 5 kg,Pantry,499.00,SUP-006,16,32,active
+SKU-0007,Assam Black Tea – 500 g,Beverages,249.00,SUP-007,18,36,active
+SKU-0008,Everyday Laundry Detergent – 2 kg,Home care,249.00,SUP-008,20,40,active
+SKU-0009,Moisturising Bath Soap – Pack of 4,Personal care,149.00,SUP-001,6,12,active
+SKU-0010,Salted Biscuits – 200 g,Snacks,39.00,SUP-002,8,16,active
+SKU-0011,Everyday Sona Masoori Rice – 5 kg,Pantry,349.00,SUP-003,10,20,active
+SKU-0012,Premium Green Tea – 100 g,Beverages,119.00,SUP-004,12,24,active
+SKU-0013,Concentrated Liquid Detergent – 1 L,Home care,199.00,SUP-005,14,28,active
+SKU-0014,Herbal Shampoo – 180 ml,Personal care,139.00,SUP-006,16,32,active
+SKU-0015,Oat Cookies – 150 g,Snacks,89.00,SUP-007,18,36,active
+SKU-0016,Everyday Sona Masoori Rice – 10 kg,Pantry,649.00,SUP-008,20,40,active
+SKU-0017,Premium Green Tea – 250 g,Beverages,249.00,SUP-001,6,12,active
+SKU-0018,Concentrated Liquid Detergent – 2 L,Home care,449.00,SUP-002,8,16,active
+SKU-0019,Herbal Shampoo – 340 ml,Personal care,229.00,SUP-003,10,20,active
+SKU-0020,Chocolate Cookies – 200 g,Snacks,79.00,SUP-004,12,24,active
+SKU-0021,Whole Wheat Atta – 1 kg,Pantry,55.00,SUP-005,14,28,active
+SKU-0022,Instant Coffee – 50 g,Beverages,99.00,SUP-006,16,32,active
+SKU-0023,Dishwashing Bar – 250 g,Home care,25.00,SUP-007,18,36,active
+SKU-0024,Nourishing Conditioner – 180 ml,Personal care,149.00,SUP-008,20,40,active
+SKU-0025,Classic Mixture Namkeen – 200 g,Snacks,69.00,SUP-001,6,12,active
+SKU-0026,Whole Wheat Atta – 5 kg,Pantry,279.00,SUP-002,8,16,active
+SKU-0027,Instant Coffee – 100 g,Beverages,239.00,SUP-003,10,20,active
+SKU-0028,Dishwashing Liquid – 500 ml,Home care,99.00,SUP-004,12,24,active
+SKU-0029,Fluoride Toothpaste – 100 g,Personal care,79.00,SUP-005,14,28,active
+SKU-0030,Classic Mixture Namkeen – 400 g,Snacks,119.00,SUP-006,16,32,active
+SKU-0031,Whole Wheat Atta – 10 kg,Pantry,449.00,SUP-007,18,36,active
+SKU-0032,Filter Coffee Powder – 200 g,Beverages,169.00,SUP-008,20,40,active
+SKU-0033,Dishwashing Liquid – 1 L,Home care,179.00,SUP-001,6,12,active
+SKU-0034,Fluoride Toothpaste – 200 g,Personal care,129.00,SUP-002,8,16,active
+SKU-0035,Potato Chips – 50 g,Snacks,30.00,SUP-003,10,20,active
+SKU-0036,Toor Dal – 500 g,Pantry,69.00,SUP-004,12,24,active
+SKU-0037,Filter Coffee Powder – 500 g,Beverages,399.00,SUP-005,14,28,active
+SKU-0038,Floor Cleaner – 500 ml,Home care,99.00,SUP-006,16,32,active
+SKU-0039,Soft Bristle Toothbrush – Pack of 2,Personal care,89.00,SUP-007,18,36,active
+SKU-0040,Potato Chips – 150 g,Snacks,59.00,SUP-008,20,40,active
+SKU-0041,Toor Dal – 1 kg,Pantry,139.00,SUP-001,6,12,active
+SKU-0042,Mango Fruit Drink – 200 ml,Beverages,25.00,SUP-002,8,16,active
+SKU-0043,Floor Cleaner – 1 L,Home care,199.00,SUP-003,10,20,active
+SKU-0044,Daily Moisturising Lotion – 100 ml,Personal care,149.00,SUP-004,12,24,active
+SKU-0045,Roasted Chana – 200 g,Snacks,49.00,SUP-005,14,28,active
+SKU-0046,Chana Dal – 1 kg,Pantry,109.00,SUP-006,16,32,active
+SKU-0047,Mango Fruit Drink – 1 L,Beverages,99.00,SUP-007,18,36,active
+SKU-0048,Multipurpose Surface Cleaner – 500 ml,Home care,139.00,SUP-008,20,40,active
+SKU-0049,Daily Moisturising Lotion – 400 ml,Personal care,449.00,SUP-001,6,12,active
+SKU-0050,Roasted Peanuts – 200 g,Snacks,59.00,SUP-002,8,16,active
+SKU-0051,Moong Dal – 1 kg,Pantry,129.00,SUP-003,10,20,active
+SKU-0052,Mixed Fruit Juice – 1 L,Beverages,129.00,SUP-004,12,24,active
+SKU-0053,Toilet Cleaner – 500 ml,Home care,129.00,SUP-005,14,28,active
+SKU-0054,Aloe Vera Gel – 100 g,Personal care,119.00,SUP-006,16,32,active
+SKU-0055,Milk Chocolate Bar – 40 g,Snacks,55.00,SUP-007,18,36,active
+SKU-0056,Sunflower Oil – 1 L,Pantry,139.00,SUP-008,20,40,active
+SKU-0057,Sparkling Lemon Drink – 500 ml,Beverages,45.00,SUP-001,6,12,active
+SKU-0058,Toilet Cleaner – 1 L,Home care,169.00,SUP-002,8,16,active
+SKU-0059,Aloe Vera Gel – 300 g,Personal care,229.00,SUP-003,10,20,active
+SKU-0060,Assorted Toffees – 200 g,Snacks,89.00,SUP-004,12,24,active
+SKU-0061,Sunflower Oil – 5 L,Pantry,649.00,SUP-005,14,28,active
+SKU-0062,Sparkling Lemon Drink – 2 L,Beverages,89.00,SUP-006,16,32,active
+SKU-0063,Room Freshener – 250 ml,Home care,169.00,SUP-007,18,36,active
+SKU-0064,Everyday Deodorant – 150 ml,Personal care,149.00,SUP-008,20,40,active
+SKU-0065,Murukku – 200 g,Snacks,69.00,SUP-001,6,12,active
+SKU-0066,Groundnut Oil – 1 L,Pantry,179.00,SUP-002,8,16,active
+SKU-0067,Packaged Drinking Water – 1 L,Beverages,25.00,SUP-003,10,20,active
+SKU-0068,Room Freshener – 400 ml,Home care,249.00,SUP-004,12,24,active
+SKU-0069,Shaving Cream – 100 g,Personal care,69.00,SUP-005,14,28,active
+SKU-0070,Banana Chips – 200 g,Snacks,79.00,SUP-006,16,32,active
+SKU-0071,Refined Sugar – 1 kg,Pantry,55.00,SUP-007,18,36,active
+SKU-0072,Packaged Drinking Water – 2 L,Beverages,40.00,SUP-008,20,40,active
+SKU-0073,Mosquito Repellent Refill – 45 ml,Home care,79.00,SUP-001,6,12,active
+SKU-0074,Razor with 2 Blades – Pack of 1,Personal care,99.00,SUP-002,8,16,active
+SKU-0075,Roasted Makhana – 100 g,Snacks,99.00,SUP-003,10,20,active
+SKU-0076,Refined Sugar – 5 kg,Pantry,219.00,SUP-004,12,24,active
+SKU-0077,Malted Cocoa Drink – 200 g,Beverages,119.00,SUP-005,14,28,active
+SKU-0078,Household Insect Spray – 400 ml,Home care,229.00,SUP-006,16,32,active
+SKU-0079,Sanitary Pads – Pack of 7,Personal care,79.00,SUP-007,18,36,active
+SKU-0080,Trail Mix – 200 g,Snacks,179.00,SUP-008,20,40,active
+SKU-0081,Turmeric Powder – 200 g,Pantry,49.00,SUP-001,6,12,active
+SKU-0082,Malted Cocoa Drink – 500 g,Beverages,299.00,SUP-002,8,16,active
+SKU-0083,Fabric Conditioner – 800 ml,Home care,169.00,SUP-003,10,20,active
+SKU-0084,Sanitary Pads – Pack of 30,Personal care,229.00,SUP-004,12,24,active
+SKU-0085,Whole Wheat Crackers – 150 g,Snacks,69.00,SUP-005,14,28,active
+SKU-0086,Garam Masala – 100 g,Pantry,79.00,SUP-006,16,32,active
+SKU-0087,Tender Coconut Water – 200 ml,Beverages,49.00,SUP-007,18,36,active
+SKU-0088,Microfibre Cleaning Cloth – Pack of 2,Home care,149.00,SUP-008,20,40,active
+SKU-0089,Gentle Baby Wash – 200 ml,Personal care,169.00,SUP-001,6,12,active
+SKU-0090,Granola Snack Bar – Pack of 6,Snacks,99.00,SUP-002,8,16,active
+SKU-0091,Poha – 1 kg,Pantry,59.00,SUP-003,10,20,active
+SKU-0092,Rose Sharbat – 750 ml,Beverages,119.00,SUP-004,12,24,active
+SKU-0093,Scrub Sponge – Pack of 3,Home care,59.00,SUP-005,14,28,active
+SKU-0094,Moisturising Hand Wash – 250 ml,Personal care,99.00,SUP-006,16,32,active
+SKU-0095,Ready-to-Cook Popcorn – Pack of 3,Snacks,89.00,SUP-007,18,36,active
+SKU-0096,Besan – 1 kg,Pantry,109.00,SUP-008,20,40,active
+SKU-0097,Lemon Iced Tea Mix – 250 g,Beverages,169.00,SUP-001,6,12,active
+SKU-0098,Garbage Bags – Pack of 30,Home care,149.00,SUP-002,8,16,active
+SKU-0099,Sunscreen Lotion SPF 30 – 100 ml,Personal care,349.00,SUP-003,10,20,active
+SKU-0100,Masala Peanuts – 200 g,Snacks,69.00,SUP-004,12,24,active

@@ -44,3 +44,4 @@ frontend/build-errors.txt
 ingestion-results.json
 /package-lock.json
 /backups/
+/data/pricing_map.csv
