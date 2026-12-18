@@ -37,15 +37,16 @@ I ran the pipeline twice on an empty PostgreSQL database, using the CSV files in
 | Rows inserted | 17,035 | 0 |
 | Rows skipped as identical | 0 | 17,035 |
 | Rows rejected | 0 | 0 |
-| Time, one run each | 25.96 s | 21.13 s |
 
 The second run is the one I care about. Loading the same files again adds nothing, so a repeated run can't double the sales figures.
+
+Speed depends on what else my laptop is doing. With Docker and other apps running, the measurement script took about 21 to 40 seconds a run. Runs started from the app itself, inside Docker, took about 16 to 25 seconds.
 
 The first run opened 23 reorder recommendations. Of the 100 products, 9 were critical and 3 were high risk.
 
 On 19 December 2026, all 84 backend tests and both frontend tests passed. Two frontend tests is not many. They only cover currency and date formatting.
 
-The raw numbers, commands and machine details are in [docs/verified_metrics.json](docs/verified_metrics.json). To repeat the pipeline measurement, run [benchmarks/measure_pipeline.py](benchmarks/measure_pipeline.py) against an empty, migrated database.
+The runs behind these numbers, with the commands and machine details, are in [docs/verified_metrics.json](docs/verified_metrics.json). To repeat the pipeline measurement, run [benchmarks/measure_pipeline.py](benchmarks/measure_pipeline.py) against an empty, migrated database.
 
 ## Screenshots
 
@@ -201,4 +202,4 @@ npm run build
 
 Most backend tests use temporary SQLite databases. The migrations only support PostgreSQL, so their two tests are skipped unless `TEST_POSTGRES_URL` points to a server where the user can create databases. CI runs everything against PostgreSQL 16.
 
-To work on the frontend, keep the Compose database and API running, stop the web container with `docker compose stop web`, and run `npm run dev` in `frontend`.
+To work on the frontend, keep the Compose database and API running, stop the web container with `docker compose stop web`, and run `npm run dev` in `frontend`. The dev server only listens on your own computer.

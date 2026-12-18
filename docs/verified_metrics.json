@@ -14,7 +14,7 @@
     "command": "python benchmarks/measure_pipeline.py",
     "setup": "New PostgreSQL database after 'alembic upgrade head', loaded from the committed data/*.csv; DATABASE_URL set",
     "notes": [
-      "Each duration is a single run, not an average.",
+      "Durations vary with what else the laptop is running, so use the ranges, not a single run. First loads insert all 17,035 rows; second loads skip all 17,035.",
       "Accepted means valid. In the second run every accepted row was skipped as identical and none were inserted.",
       "Recommendations use the sales window ending on window_end. In latest_sale mode that is the newest sale in the data, so the count does not depend on the run date."
     ],
@@ -128,6 +128,74 @@
       "Moderate": 11,
       "Healthy": 77,
       "High Risk": 3
+    },
+    "duration_runs": [
+      {
+        "date": "2026-12-18",
+        "setup": "measure_pipeline.py on the Windows host, PostgreSQL in Docker",
+        "load": "first",
+        "seconds": 25.96,
+        "source": "first_run above"
+      },
+      {
+        "date": "2026-12-18",
+        "setup": "measure_pipeline.py on the Windows host, PostgreSQL in Docker",
+        "load": "second",
+        "seconds": 21.13,
+        "source": "second_run above"
+      },
+      {
+        "date": "2026-12-19",
+        "setup": "started from the running app, API and PostgreSQL in Docker",
+        "load": "first",
+        "seconds": 18.95,
+        "source": "Docker check"
+      },
+      {
+        "date": "2026-12-19",
+        "setup": "started from the running app, API and PostgreSQL in Docker",
+        "load": "second",
+        "seconds": 16.12,
+        "source": "docs/screenshots/data-operations.png; the first run of this pair was not recorded"
+      },
+      {
+        "date": "2026-12-19",
+        "setup": "started from the running app, API and PostgreSQL in Docker",
+        "load": "first",
+        "seconds": 25.17,
+        "source": "fresh clone of 6e0a37e"
+      },
+      {
+        "date": "2026-12-19",
+        "setup": "started from the running app, API and PostgreSQL in Docker",
+        "load": "second",
+        "seconds": 24.23,
+        "source": "fresh clone of 6e0a37e"
+      },
+      {
+        "date": "2026-12-19",
+        "setup": "measure_pipeline.py on the Windows host, PostgreSQL in Docker",
+        "load": "first",
+        "seconds": 40.4,
+        "source": "fresh clone of 6e0a37e, app containers also running"
+      },
+      {
+        "date": "2026-12-19",
+        "setup": "measure_pipeline.py on the Windows host, PostgreSQL in Docker",
+        "load": "second",
+        "seconds": 33.95,
+        "source": "fresh clone of 6e0a37e, app containers also running"
+      }
+    ],
+    "duration_range_seconds": {
+      "measurement_script": {
+        "min": 21.13,
+        "max": 40.4
+      },
+      "app_in_docker": {
+        "min": 16.12,
+        "max": 25.17
+      }
     }
   },
   "tests": {
