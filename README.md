@@ -1,5 +1,7 @@
 # Fieldnote | Retail Inventory Intelligence
 
+[![CI](https://github.com/Harshitha509/retail-inventory/actions/workflows/ci.yml/badge.svg)](https://github.com/Harshitha509/retail-inventory/actions/workflows/ci.yml)
+
 A demonstration retail inventory intelligence application for catalog health, sales velocity, stockout risk and replenishment. The current catalog and activity are synthetic and stored in PostgreSQL; they do not describe a real retailer, supplier or business location.
 
 ## Business and display context
@@ -99,14 +101,14 @@ Recommendation rules use recent sales velocity, lead time and safety-stock assum
 ## Tests and performance
 
 ```powershell
-$env:PYTHONPATH='backend'
-pytest backend/tests -q
+pip install -r backend/requirements-dev.txt
+python -m pytest -q
 cd frontend
 npm test
 npm run build
 ```
 
-Backend pipeline tests use isolated SQLite databases and temporary CSVs. They do not use the development retail database. The migration tests need PostgreSQL and are skipped unless `TEST_POSTGRES_URL` points to a server where the role can create databases; each test creates and drops its own temporary database. Frontend pages are lazy-loaded to keep the login/shell bundle smaller; Vite reports actual emitted chunk sizes during build. Benchmark scripts in `benchmarks/` measure the running app and export CSV/JSON results; they do not contain fabricated measurements.
+Backend pipeline tests use isolated SQLite databases and temporary CSVs. They do not use the development retail database. The migration tests need PostgreSQL and are skipped unless `TEST_POSTGRES_URL` points to a server where the role can create databases; each test creates and drops its own temporary database. CI runs them against PostgreSQL 16. On Windows, the API tests need loopback sockets: if security software or a sandbox blocks them, the first API test stalls, and pytest prints the stack after 60 seconds. Frontend pages are lazy-loaded to keep the login/shell bundle smaller; Vite reports actual emitted chunk sizes during build. Benchmark scripts in `benchmarks/` measure the running app and export CSV/JSON results; they do not contain fabricated measurements.
 
 ## Credential rotation and deployment
 
