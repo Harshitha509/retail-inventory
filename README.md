@@ -6,14 +6,14 @@ A demonstration retail inventory intelligence application for catalog health, sa
 
 - Default operating context: Bengaluru, Karnataka, India (no street address is asserted).
 - Display locale: `en-IN`; dates use `DD/MM/YYYY`, timestamps use 12-hour time in `Asia/Kolkata`.
-- The generator now emits synthetic product prices and sales totals directly in INR. Category, product type and package-size assumptions determine one canonical price per product, and generated sales totals equal quantity multiplied by that price. The checked-in CSVs and current database still contain pre-migration monetary values until the proposed catalogue is approved and migration `0006_native_inr_prices` is applied; do not treat the current database's monetary values as INR before that migration. The catalogue is illustrative, not a live-market price feed.
+- The generator now emits synthetic product prices and sales totals directly in INR. Category, product type and package-size assumptions determine one canonical price per product, and generated sales totals equal quantity multiplied by that price. The checked-in CSVs already contain these INR prices, so a fresh setup gets INR data directly. The repricing in migration `0006_native_inr_prices` is only for databases loaded with the old prices; on an empty database it changes the money column types and nothing else. The catalogue is illustrative, not a live-market price feed.
 - The frontend uses shared `en-IN`/INR formatting utilities in `frontend/src/formatters.ts`, including lakh/crore digit grouping.
 
 ## Stack and architecture
 
 - React 18, TypeScript, Vite and Recharts frontend.
 - FastAPI API, SQLAlchemy ORM, PostgreSQL primary database, Alembic migrations and Argon2 password hashing.
-- SQLite is supported only as a local/test fallback.
+- SQLite is supported only as a local/test fallback. Alembic migrations are PostgreSQL-only; the tests create their SQLite schema directly from the models.
 
 ```mermaid
 flowchart LR
@@ -28,7 +28,7 @@ Entities use primary and foreign keys between suppliers, products, sales and inv
 
 ## Database and local setup
 
-PostgreSQL is the primary database. In local development, file-based SQLite is used only when `DATABASE_URL` is omitted. The application does not create or migrate its production schema on startup. Compose reads a private `.env` file; copy `.env.example` and replace its placeholder password before starting the stack.
+PostgreSQL is the primary database. In local development, file-based SQLite is used only when `DATABASE_URL` is omitted. The migrations do not run on SQLite, so use PostgreSQL for any setup that follows the steps below. The application does not create or migrate its production schema on startup. Compose reads a private `.env` file; copy `.env.example` and replace its placeholder password before starting the stack.
 
 ```powershell
 Copy-Item .env.example .env
@@ -69,13 +69,13 @@ Audit events omit passwords, password hashes, session and CSRF tokens, and envir
 
 ## Data ingestion and pipeline
 
-Generate reproducible demo inputs (this overwrites same-named CSVs in the chosen output folder):
+The four pipeline CSVs are committed in `data/`, so this step is optional. To regenerate them exactly (this overwrites same-named CSVs in the chosen output folder):
 
 ```powershell
 python backend/app/generate_data.py --out data --seed 42 --products 100 --days 180 --reference-date 2026-11-24
 ```
 
-The inputs are `suppliers.csv`, `products.csv`, `sales.csv` and `inventory.csv`; generation also emits `pricing_map.csv`, which records each synthetic product's category, subtype, package size and native INR unit price. Generate with a fixed seed and reference date for reproducibility. Pantry, beverage, home-care, personal-care and snack price bands are documented in `backend/app/generate_data.py`; they are plausible synthetic assumptions, not verified current market prices. Each generated sales total uses its product's canonical INR price. The API ingestion route accepts CSV uploads for the four datasets; the pipeline reads the fixed filenames from `PIPELINE_SOURCE_DIR` (default project `data`). Validation covers schemas, required values, dates, monetary precision/ranges, foreign keys and duplicates. Since the sales schema has no transaction-specific unit price, ingestion does not compare historical revenue totals with today's product price. Rejection details include dataset, source row, field and reason. Direct uploads and pipeline source files are limited to 50 MiB and 250,000 rows per dataset. API monetary values are already INR and are returned without exchange-rate conversion.
+The inputs are `suppliers.csv`, `products.csv`, `sales.csv` and `inventory.csv`; generation also emits `pricing_map.csv` (gitignored in `data/`; the reference copy is `docs/native-inr-pricing-map.csv`), which records each synthetic product's category, subtype, package size and native INR unit price. Generate with a fixed seed and reference date for reproducibility. Pantry, beverage, home-care, personal-care and snack price bands are documented in `backend/app/generate_data.py`; they are plausible synthetic assumptions, not verified current market prices. Each generated sales total uses its product's canonical INR price. The API ingestion route accepts CSV uploads for the four datasets; the pipeline reads the fixed filenames from `PIPELINE_SOURCE_DIR` (default project `data`). Validation covers schemas, required values, dates, monetary precision/ranges, foreign keys and duplicates. Since the sales schema has no transaction-specific unit price, ingestion does not compare historical revenue totals with today's product price. Rejection details include dataset, source row, field and reason. Direct uploads and pipeline source files are limited to 50 MiB and 250,000 rows per dataset. API monetary values are already INR and are returned without exchange-rate conversion.
 
 Pipeline reports distinguish rows extracted, valid rows, inserted, identical rows skipped, updated (currently zero; updates are not supported by the pipeline) and rejected. Recommendation rules use recent sales velocity, lead time and safety-stock assumptions; they are deterministic heuristics rather than machine learning.
 
@@ -104,7 +104,7 @@ npm test
 npm run build
 ```
 
-Backend pipeline tests use isolated SQLite databases and temporary CSVs. They do not use the development retail database. Frontend pages are lazy-loaded to keep the login/shell bundle smaller; Vite reports actual emitted chunk sizes during build. Benchmark scripts in `benchmarks/` measure the running app and export CSV/JSON results; they do not contain fabricated measurements.
+Backend pipeline tests use isolated SQLite databases and temporary CSVs. They do not use the development retail database. The migration tests need PostgreSQL and are skipped unless `TEST_POSTGRES_URL` points to a server where the role can create databases; each test creates and drops its own temporary database. Frontend pages are lazy-loaded to keep the login/shell bundle smaller; Vite reports actual emitted chunk sizes during build. Benchmark scripts in `benchmarks/` measure the running app and export CSV/JSON results; they do not contain fabricated measurements.
 
 ## Credential rotation and deployment
 
