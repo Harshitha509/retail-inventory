@@ -39,6 +39,8 @@ docker compose exec api alembic upgrade head
 docker compose exec api python -m app.bootstrap_admin
 ```
 
+Open `http://localhost:5173`, sign in with the administrator account you just created, and start a pipeline run from Data Operations to load the sample data. Compose mounts `data/` read-only into the API container at `/data` and sets `PIPELINE_SOURCE_DIR` to match. The API container runs as a non-root user.
+
 Replace the placeholder password in `.env` before starting Compose. For an already-initialized `pgdata` volume, use the database name, role and password that volume currently has; PostgreSQL's `POSTGRES_*` values do not alter roles in an existing volume. Set `DATABASE_URL` to match that existing role. Do not delete the volume or assume this configuration change rotates its password. The frontend is served on `http://localhost:5173`. `bootstrap_admin` is one-time and refuses to add an administrator if one already exists. To run the API outside Compose, start PostgreSQL separately and set `DATABASE_URL` to a localhost PostgreSQL URL in that PowerShell session before applying migrations and starting Uvicorn. Configure secrets only in `.env` or an external secret manager; encode special URL characters in database passwords. Production requires PostgreSQL, a non-demo password, `COOKIE_SECURE=true`, explicit HTTPS CORS origins, `DEBUG=false`, and database `sslmode=verify-full` (with a trusted CA configured for libpq).
 
 In a second terminal:
