@@ -1,11 +1,12 @@
 """Database-backed opaque cookie sessions and role authorization."""
-from datetime import datetime, timedelta
+from datetime import timedelta
 import hashlib, hmac, os, secrets, threading
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, InvalidHashError
 from fastapi import Depends, HTTPException, Request, Response
 from sqlalchemy import select, delete, func, text
 from sqlalchemy.orm import Session
+from .clock import utc_now
 from .db import get_db
 from .models import User, UserSession, RateLimitEvent
 
@@ -24,7 +25,7 @@ def verify_password(encoded:str,password:str)->bool:
     except (VerifyMismatchError,InvalidHashError,ValueError):return False
 def _digest(value:str)->str:return hashlib.sha256(value.encode()).hexdigest()
 def create_session(response:Response,user:User,request:Request,db:Session):
-    raw=secrets.token_urlsafe(48); csrf=secrets.token_urlsafe(32); now=datetime.utcnow()
+    raw=secrets.token_urlsafe(48); csrf=secrets.token_urlsafe(32); now=utc_now()
     row=UserSession(user_id=user.user_id,token_hash=_digest(raw),csrf_hash=_digest(csrf),created_at=now,expires_at=now+timedelta(hours=SESSION_HOURS),user_agent=(request.headers.get('user-agent') or '')[:512],client_ip=request.client.host if request.client else None)
     db.add(row); db.commit()
     common={'httponly':True,'secure':COOKIE_SECURE,'samesite':'lax','path':'/'}
@@ -38,7 +39,7 @@ def clear_session_cookies(response:Response):
 def current_user(request:Request,db:Session=Depends(get_db))->User:
     raw=request.cookies.get(COOKIE)
     if not raw:raise HTTPException(401,'Authentication required')
-    row=db.scalar(select(UserSession).where(UserSession.token_hash==_digest(raw),UserSession.revoked_at.is_(None),UserSession.expires_at>datetime.utcnow()))
+    row=db.scalar(select(UserSession).where(UserSession.token_hash==_digest(raw),UserSession.revoked_at.is_(None),UserSession.expires_at>utc_now()))
     if not row:raise HTTPException(401,'Authentication required')
     user=db.get(User,row.user_id)
     if not user or not user.is_active:raise HTTPException(401,'Authentication required')
@@ -64,7 +65,7 @@ def _rate_key(value:str)->str:return _digest(value)
 
 def consume_rate_limit(db:Session,scope:str,key:str,maximum:int,window:int)->None:
     """Shared PostgreSQL throttling; SQLite keeps the same policy for local tests/dev."""
-    hashed=_rate_key(key); now=datetime.utcnow(); cutoff=now-timedelta(seconds=window)
+    hashed=_rate_key(key); now=utc_now(); cutoff=now-timedelta(seconds=window)
     if db.bind and db.bind.dialect.name=='postgresql':
         lock_id=int.from_bytes(hashlib.sha256(f'{scope}:{hashed}'.encode()).digest()[:8],'big',signed=True)
         db.execute(text('SELECT pg_advisory_xact_lock(:lock_id)'),{'lock_id':lock_id})
@@ -85,7 +86,7 @@ def clear_rate_limit(db:Session,scope:str,key:str)->None:
 
 def login_rate_limit(request:Request,db:Session=Depends(get_db)):
     key=request.client.host if request.client else 'unknown'
-    cutoff=datetime.utcnow()-timedelta(seconds=WINDOW)
+    cutoff=utc_now()-timedelta(seconds=WINDOW)
     count=db.scalar(select(func.count()).select_from(RateLimitEvent).where(RateLimitEvent.scope=='login',RateLimitEvent.key_hash==_rate_key(key),RateLimitEvent.occurred_at>=cutoff)) or 0
     if count>=MAX_FAILURES:raise HTTPException(429,'Too many login attempts. Try again later.')
     return key

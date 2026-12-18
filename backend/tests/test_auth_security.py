@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import timedelta
 from decimal import Decimal
 import pytest
 from fastapi.testclient import TestClient
@@ -8,6 +8,7 @@ from sqlalchemy.pool import StaticPool
 from argon2 import PasswordHasher
 
 from app.models import Base, User, UserSession, Inventory, Product, AuditEvent, PipelineRun, Sale, RateLimitEvent
+from app.clock import utc_now
 from app.db import get_db
 from app.main import app
 from app.auth import password_hash, verify_password
@@ -64,7 +65,7 @@ def test_login_creates_session_cookie_and_me(client_db):
     set_cookie='\n'.join(result.headers.get_list('set-cookie'))
     assert 'fieldnote_session=' in set_cookie and 'httponly' in set_cookie.lower() and 'samesite=lax' in set_cookie.lower()
     with factory() as db:
-        row=db.scalar(select(UserSession)); assert row and row.token_hash!=cookie and row.expires_at>datetime.utcnow()
+        row=db.scalar(select(UserSession)); assert row and row.token_hash!=cookie and row.expires_at>utc_now()
     assert client.get('/auth/me').json()['role']=='ADMIN'
 
 def test_secure_cookie_setting_is_honored(client_db,monkeypatch):
@@ -76,7 +77,7 @@ def test_secure_cookie_setting_is_honored(client_db,monkeypatch):
 
 def test_session_expiry_and_logout_invalidate(client_db):
     client,factory=client_db; signin(client,'VIEWER')
-    with factory.begin() as db: db.scalar(select(UserSession)).expires_at=datetime.utcnow()-timedelta(seconds=1)
+    with factory.begin() as db: db.scalar(select(UserSession)).expires_at=utc_now()-timedelta(seconds=1)
     assert client.get('/auth/me').status_code==401
     client.cookies.clear(); signin(client,'VIEWER')
     csrf=client.cookies.get('fieldnote_csrf')

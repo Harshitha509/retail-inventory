@@ -13,6 +13,7 @@ from sqlalchemy import select, func, delete, or_
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
+from .clock import utc_now
 from .db import get_db, init_db
 from .models import Base, Product, Supplier, Sale, Inventory, PipelineRun, PipelineStage, ReplenishmentRecommendation, User, UserSession, AuditEvent
 from .auth import password_hash, verify_password, current_user, require_csrf, roles, login_rate_limit, create_session, clear_session_cookies, COOKIE, _digest, consume_rate_limit, clear_rate_limit, require_diagnostic_role, protected_diagnostics, MAX_FAILURES, WINDOW
@@ -87,14 +88,14 @@ def login(body:LoginBody,response:Response,request:Request,db:Session=Depends(ge
     user=db.scalar(select(User).where(User.email==email))
     if not user or not verify_password(user.password_hash,body.password) or not user.is_active:
         consume_rate_limit(db,'login',rate_key,MAX_FAILURES,WINDOW); write_audit(db,'auth.login',user.user_id if user else None,'user',str(user.user_id) if user else None,'failure',{'reason':'invalid_credentials'});db.commit();raise HTTPException(401,'Invalid email or password')
-    clear_rate_limit(db,'login',rate_key); user.last_login_at=datetime.utcnow(); write_audit(db,'auth.login',user.user_id,'user',str(user.user_id));create_session(response,user,request,db)
+    clear_rate_limit(db,'login',rate_key); user.last_login_at=utc_now(); write_audit(db,'auth.login',user.user_id,'user',str(user.user_id));create_session(response,user,request,db)
     return {'user':{'id':user.user_id,'email':user.email,'full_name':user.full_name,'role':user.role,'must_change_password':user.must_change_password}}
 
 @app.post('/auth/logout')
 def logout(response:Response,request:Request,db:Session=Depends(get_db),user:User=Depends(require_csrf)):
     from .auth import _digest
     raw=request.cookies.get(COOKIE,''); row=db.scalar(select(UserSession).where(UserSession.token_hash==_digest(raw),UserSession.user_id==user.user_id,UserSession.revoked_at.is_(None)))
-    if row: row.revoked_at=datetime.utcnow()
+    if row: row.revoked_at=utc_now()
     write_audit(db,'auth.logout',user.user_id,'user',str(user.user_id));db.commit()
     clear_session_cookies(response); return {'status':'logged_out'}
 
@@ -107,7 +108,7 @@ def change_password(body:PasswordBody,request:Request,db:Session=Depends(get_db)
     if not verify_password(user.password_hash,body.current_password): raise HTTPException(400,'Current password is incorrect')
     try: user.password_hash=password_hash(body.new_password)
     except ValueError as e: raise HTTPException(422,str(e)) from e
-    for session in db.scalars(select(UserSession).where(UserSession.user_id==user.user_id,UserSession.revoked_at.is_(None))):session.revoked_at=datetime.utcnow()
+    for session in db.scalars(select(UserSession).where(UserSession.user_id==user.user_id,UserSession.revoked_at.is_(None))):session.revoked_at=utc_now()
     user.must_change_password=False;write_audit(db,'auth.password_change',user.user_id,'user',str(user.user_id));db.commit(); response=Response(status_code=204); clear_session_cookies(response); return response
 
 def public_user(user:User):
@@ -160,7 +161,7 @@ def update_user(user_id:int,body:UserUpdateBody,db:Session=Depends(get_db),actor
         if target.is_active!=before['is_active']:
             write_audit(db,'user.activate' if target.is_active else 'user.deactivate',actor.user_id,'user',str(target.user_id))
             if not target.is_active:
-                for s in db.scalars(select(UserSession).where(UserSession.user_id==target.user_id,UserSession.revoked_at.is_(None))):s.revoked_at=datetime.utcnow()
+                for s in db.scalars(select(UserSession).where(UserSession.user_id==target.user_id,UserSession.revoked_at.is_(None))):s.revoked_at=utc_now()
     if 'full_name' in changes:write_audit(db,'user.update',actor.user_id,'user',str(target.user_id),details={'fields':['full_name']})
     db.commit();db.refresh(target);return public_user(target)
 
@@ -172,7 +173,7 @@ def admin_reset_password(user_id:int,body:dict,db:Session=Depends(get_db),actor:
     try:target.password_hash=password_hash(body['new_password'])
     except ValueError as e:raise HTTPException(422,str(e)) from e
     target.must_change_password=True
-    for s in db.scalars(select(UserSession).where(UserSession.user_id==target.user_id,UserSession.revoked_at.is_(None))):s.revoked_at=datetime.utcnow()
+    for s in db.scalars(select(UserSession).where(UserSession.user_id==target.user_id,UserSession.revoked_at.is_(None))):s.revoked_at=utc_now()
     write_audit(db,'user.password_reset',actor.user_id,'user',str(target.user_id));db.commit();return {'status':'password_reset','must_change_password':True}
 
 @app.get('/audit-logs')
@@ -377,4 +378,4 @@ def update_inventory(product_id:str,available_stock:int=Query(...,ge=0,le=MAX_IN
     if reserved_stock>available_stock:raise HTTPException(422,'reserved_stock cannot exceed available_stock')
     row=db.get(Inventory,product_id)
     if row is None: raise HTTPException(404,'Inventory record not found')
-    row.available_stock=available_stock;row.reserved_stock=reserved_stock;row.updated_at=datetime.utcnow();write_audit(db,'inventory.update',user.user_id,'inventory',product_id,details={'available_stock':available_stock,'reserved_stock':reserved_stock});db.commit();return {'product_id':product_id,'available_stock':available_stock,'reserved_stock':reserved_stock}
+    row.available_stock=available_stock;row.reserved_stock=reserved_stock;row.updated_at=utc_now();write_audit(db,'inventory.update',user.user_id,'inventory',product_id,details={'available_stock':available_stock,'reserved_stock':reserved_stock});db.commit();return {'product_id':product_id,'available_stock':available_stock,'reserved_stock':reserved_stock}

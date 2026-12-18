@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
+from .clock import utc_now
 from .db import SessionLocal
 from .models import Supplier,Product,Sale,Inventory,PipelineRun,PipelineStage,ReplenishmentRecommendation,AuditEvent
 
@@ -209,23 +210,23 @@ def execute_pipeline(run_id:int,safety_days:float=5,target_days:float=30):
             acquired=pg_lock
         else: acquired=_local_lock.acquire(blocking=False)
         if not acquired:
-            run.status='FAILED';run.finished_at=datetime.utcnow();run.duration_ms=(time.perf_counter()-started)*1000;run.errors=['Another pipeline execution is already active'];db.commit();return
+            run.status='FAILED';run.finished_at=utc_now();run.duration_ms=(time.perf_counter()-started)*1000;run.errors=['Another pipeline execution is already active'];db.commit();return
         root=configured_source_dir()
-        _stage(db,run_id,'extract',1,'RUNNING',started_at=datetime.utcnow())
+        _stage(db,run_id,'extract',1,'RUNNING',started_at=utc_now())
         extract_started=time.perf_counter()
         frames,files=extract_sources(root);run.source_files=files;run.input_rows=sum(len(x) for x in frames.values())
-        _stage(db,run_id,'extract',1,'SUCCESS',started_at=datetime.utcnow(),finished_at=datetime.utcnow(),duration_ms=(time.perf_counter()-extract_started)*1000,input_rows=run.input_rows,accepted_rows=run.input_rows,details={'files':files})
+        _stage(db,run_id,'extract',1,'SUCCESS',started_at=utc_now(),finished_at=utc_now(),duration_ms=(time.perf_counter()-extract_started)*1000,input_rows=run.input_rows,accepted_rows=run.input_rows,details={'files':files})
 
-        _stage(db,run_id,'validate',2,'RUNNING',started_at=datetime.utcnow());t=time.perf_counter()
+        _stage(db,run_id,'validate',2,'RUNNING',started_at=utc_now());t=time.perf_counter()
         validated=validate_transform(frames,db);run.validation_report=validated['report'];run.duplicate_rows=sum(validated['duplicates'].values())
         rej=sum(len(v) for v in validated['rejected'].values())
-        _stage(db,run_id,'validate',2,'SUCCESS',started_at=datetime.utcnow(),finished_at=datetime.utcnow(),duration_ms=(time.perf_counter()-t)*1000,input_rows=run.input_rows,accepted_rows=sum(v['valid'] for v in validated['report'].values()),rejected_rows=rej,details={'validation':validated['report']})
+        _stage(db,run_id,'validate',2,'SUCCESS',started_at=utc_now(),finished_at=utc_now(),duration_ms=(time.perf_counter()-t)*1000,input_rows=run.input_rows,accepted_rows=sum(v['valid'] for v in validated['report'].values()),rejected_rows=rej,details={'validation':validated['report']})
 
-        _stage(db,run_id,'transform',3,'RUNNING',started_at=datetime.utcnow());t=time.perf_counter()
+        _stage(db,run_id,'transform',3,'RUNNING',started_at=utc_now());t=time.perf_counter()
         validated['accepted']=transform_records(validated)
-        _stage(db,run_id,'transform',3,'SUCCESS',started_at=datetime.utcnow(),finished_at=datetime.utcnow(),duration_ms=(time.perf_counter()-t)*1000,input_rows=run.input_rows,accepted_rows=sum(len(v) for v in validated['accepted'].values()),details={'normalized_datasets':list(DATASETS),'transform':'trim/collapse whitespace in supplier and product labels'})
+        _stage(db,run_id,'transform',3,'SUCCESS',started_at=utc_now(),finished_at=utc_now(),duration_ms=(time.perf_counter()-t)*1000,input_rows=run.input_rows,accepted_rows=sum(len(v) for v in validated['accepted'].values()),details={'normalized_datasets':list(DATASETS),'transform':'trim/collapse whitespace in supplier and product labels'})
 
-        _stage(db,run_id,'load',4,'RUNNING',started_at=datetime.utcnow());t=time.perf_counter()
+        _stage(db,run_id,'load',4,'RUNNING',started_at=utc_now());t=time.perf_counter()
         loaded=load_validated(db,validated)
         # All dataset writes and recommendations share one transaction; conflicts are rejected, never overwritten.
         db.flush()
@@ -238,10 +239,10 @@ def execute_pipeline(run_id:int,safety_days:float=5,target_days:float=30):
         run.records_processed=metrics['rows_extracted'];run.accepted_rows=accepted;run.rejected=rejected;run.duplicate_rows=metrics['existing_records_skipped']
         run.validation_report={**validated['report'],'load':loaded,'recommendations':recommendations,'metrics':metrics}
         load_stage=db.scalar(select(PipelineStage).where(PipelineStage.run_id==run_id,PipelineStage.stage_name=='load'))
-        load_stage.status='SUCCESS';load_stage.finished_at=datetime.utcnow();load_stage.duration_ms=(time.perf_counter()-t)*1000;load_stage.input_rows=run.input_rows;load_stage.accepted_rows=accepted;load_stage.rejected_rows=rejected;load_stage.details={'metrics':metrics,'load':loaded}
+        load_stage.status='SUCCESS';load_stage.finished_at=utc_now();load_stage.duration_ms=(time.perf_counter()-t)*1000;load_stage.input_rows=run.input_rows;load_stage.accepted_rows=accepted;load_stage.rejected_rows=rejected;load_stage.details={'metrics':metrics,'load':loaded}
         analytics_stage=db.scalar(select(PipelineStage).where(PipelineStage.run_id==run_id,PipelineStage.stage_name=='analytics'))
-        analytics_stage.status='SUCCESS';analytics_stage.started_at=datetime.utcnow();analytics_stage.finished_at=datetime.utcnow();analytics_stage.duration_ms=0;analytics_stage.input_rows=len(metrics);analytics_stage.accepted_rows=recommendations['open'];analytics_stage.details={'products_analyzed':len(metrics),'recommendations':recommendations}
-        run.status='PARTIAL_SUCCESS' if rejected else 'SUCCESS';run.finished_at=datetime.utcnow();run.duration_ms=(time.perf_counter()-started)*1000
+        analytics_stage.status='SUCCESS';analytics_stage.started_at=utc_now();analytics_stage.finished_at=utc_now();analytics_stage.duration_ms=0;analytics_stage.input_rows=len(metrics);analytics_stage.accepted_rows=recommendations['open'];analytics_stage.details={'products_analyzed':len(metrics),'recommendations':recommendations}
+        run.status='PARTIAL_SUCCESS' if rejected else 'SUCCESS';run.finished_at=utc_now();run.duration_ms=(time.perf_counter()-started)*1000
         run.errors=[item for name,items in validated['rejected'].items() for item in items]
         run.warnings=[f"{metrics['existing_records_skipped']} identical rows skipped idempotently; these rows were not inserted"] if metrics['existing_records_skipped'] else []
         db.commit()
@@ -251,11 +252,11 @@ def execute_pipeline(run_id:int,safety_days:float=5,target_days:float=30):
         run=db.get(PipelineRun,run_id)
         if run:
             safe_error=str(exc)[:300] if isinstance(exc,ValueError) else 'Pipeline stage failed; see server logs for diagnostic details.'
-            run.status='FAILED';run.finished_at=datetime.utcnow();run.duration_ms=(time.perf_counter()-started)*1000;run.errors=[safe_error];db.commit()
+            run.status='FAILED';run.finished_at=utc_now();run.duration_ms=(time.perf_counter()-started)*1000;run.errors=[safe_error];db.commit()
             db.add(AuditEvent(actor_user_id=run.actor_user_id,action_type='pipeline.run',target_entity='pipeline_run',target_id=str(run_id),outcome='failure',details={'error_type':type(exc).__name__}));db.commit()
         # Record current failed stage for status details without exposing stack traces.
         active=db.scalar(select(PipelineStage).where(PipelineStage.run_id==run_id,PipelineStage.status=='RUNNING'))
-        if active:active.status='FAILED';active.finished_at=datetime.utcnow();active.error=safe_error if 'safe_error' in locals() else 'Pipeline stage failed.';db.commit()
+        if active:active.status='FAILED';active.finished_at=utc_now();active.error=safe_error if 'safe_error' in locals() else 'Pipeline stage failed.';db.commit()
     finally:
         if pg_lock:
             try:db.execute(text('SELECT pg_advisory_unlock(:key)'),{'key':_LOCK_KEY});db.commit()
