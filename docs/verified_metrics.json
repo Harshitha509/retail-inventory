@@ -1,0 +1,150 @@
+{
+  "measured_on": "2026-12-18",
+  "environment": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.10",
+    "database": "postgresql",
+    "database_version": "16.16",
+    "cpu": "12th Gen Intel Core i3-1215U",
+    "ram_gb": 7.7,
+    "database_host": "postgres:16-alpine in Docker Desktop, pipeline run on the Windows host",
+    "node": "21.7.1"
+  },
+  "pipeline": {
+    "command": "python benchmarks/measure_pipeline.py",
+    "setup": "New PostgreSQL database after 'alembic upgrade head', loaded from the committed data/*.csv; DATABASE_URL set",
+    "notes": [
+      "Each duration is a single run, not an average.",
+      "Accepted means valid. In the second run every accepted row was skipped as identical and none were inserted.",
+      "Recommendations use the sales window ending on window_end. In latest_sale mode that is the newest sale in the data, so the count does not depend on the run date."
+    ],
+    "measured_at": "2026-12-18T18:20:01+00:00",
+    "recommendation_window": {
+      "run_date": "2026-12-18",
+      "mode": "latest_sale",
+      "data_as_of": "2026-11-24",
+      "window_end": "2026-11-24"
+    },
+    "first_run": {
+      "status": "SUCCESS",
+      "duration_seconds": 25.96,
+      "datasets": {
+        "suppliers": {
+          "extracted": 8,
+          "accepted": 8,
+          "rejected": 0,
+          "inserted": 8,
+          "skipped_identical": 0
+        },
+        "products": {
+          "extracted": 100,
+          "accepted": 100,
+          "rejected": 0,
+          "inserted": 100,
+          "skipped_identical": 0
+        },
+        "sales": {
+          "extracted": 16827,
+          "accepted": 16827,
+          "rejected": 0,
+          "inserted": 16827,
+          "skipped_identical": 0
+        },
+        "inventory": {
+          "extracted": 100,
+          "accepted": 100,
+          "rejected": 0,
+          "inserted": 100,
+          "skipped_identical": 0
+        }
+      },
+      "totals": {
+        "rows_extracted": 17035,
+        "valid_rows": 17035,
+        "new_records_inserted": 17035,
+        "existing_records_skipped": 0,
+        "records_updated": 0,
+        "rejected_rows": 0
+      },
+      "recommendations": {
+        "created": 23,
+        "updated": 0,
+        "superseded": 0,
+        "open": 23
+      },
+      "open_recommendations_in_database": 23
+    },
+    "second_run": {
+      "status": "SUCCESS",
+      "duration_seconds": 21.13,
+      "datasets": {
+        "suppliers": {
+          "extracted": 8,
+          "accepted": 8,
+          "rejected": 0,
+          "inserted": 0,
+          "skipped_identical": 8
+        },
+        "products": {
+          "extracted": 100,
+          "accepted": 100,
+          "rejected": 0,
+          "inserted": 0,
+          "skipped_identical": 100
+        },
+        "sales": {
+          "extracted": 16827,
+          "accepted": 16827,
+          "rejected": 0,
+          "inserted": 0,
+          "skipped_identical": 16827
+        },
+        "inventory": {
+          "extracted": 100,
+          "accepted": 100,
+          "rejected": 0,
+          "inserted": 0,
+          "skipped_identical": 100
+        }
+      },
+      "totals": {
+        "rows_extracted": 17035,
+        "valid_rows": 17035,
+        "new_records_inserted": 0,
+        "existing_records_skipped": 17035,
+        "records_updated": 0,
+        "rejected_rows": 0
+      },
+      "recommendations": {
+        "created": 0,
+        "updated": 23,
+        "superseded": 0,
+        "open": 23
+      },
+      "open_recommendations_in_database": 23
+    },
+    "risk_levels": {
+      "Critical": 9,
+      "Moderate": 11,
+      "Healthy": 77,
+      "High Risk": 3
+    }
+  },
+  "tests": {
+    "backend": {
+      "command": "pytest backend/tests -q",
+      "setup": "PYTHONPATH=backend and TEST_POSTGRES_URL set",
+      "collected": 67,
+      "passed": 67,
+      "failed": 0,
+      "skipped": 0,
+      "note": "SQLite for all tests except the 2 migration tests, which use PostgreSQL and are skipped without TEST_POSTGRES_URL."
+    },
+    "frontend": {
+      "command": "npm test",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    }
+  }
+}
